@@ -172,7 +172,7 @@ function validateShacl(model, rule, content, format) {
 }
 
 function callITBandDisplay(request, model) {
-	var itbapi = "https://www.itb.ec.europa.eu/shacl/" + model + "/api/validate" ;	
+	var itbapi = "https://shacl.pit-dev.digitalwallonia.be/shacl/" + model + "/api/validate" ;	
 	$.ajax({
 		type: "POST",
 		url: itbapi,
