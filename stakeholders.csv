@@ -1,4 +1,4 @@
-Voornaam;Naam;Affiliatie;E-mail;Website;D4WTA-AP;DCAT-AP
+Voornaam;Naam;Affiliatie;E-mail;Website;D4WTA-AP;DCAT-AP-WAL
 Core Vocabularies Working Group;;;;;;
 Thomas;Bouteille;Agence du Numérique;;;E;
 Nicolas;Carra;Agence du Numérique;;;E;
@@ -10,7 +10,7 @@ Adina;Dragan;;;;;C
 Agnieszka;Jasiczek;;;;;C
 Agnieszka;Zajac;;;;;C
 Ana Alice;Baptista;;;;;C
-Anastasia;Sofou;EC External;;;;E
+Anastasia;Sofou;EC External;;;;C
 Anastasija;Nikiforova;;;;;C
 Andrea;Perego;;;;;C
 Andreas;Kuckartz;;;;;C
@@ -26,8 +26,8 @@ Christine;Laaboudi-Spoiden;;;;;C
 Christoph;Lange;;;;;C
 Daniele;Rizzi;;;;;C
 Dietmar;Gattwinkel;;;;;C
-Emidio;Stani;;;;;C
-Emiel;Dhondt;;;;;E
+Emidio;Stani;;;;;E
+Emiel;Dhondt;;;;;C
 Fabian;Kirstein;;;;;C
 Fabian;Santi;;;;;C
 Frederik;Nordlander;;;;;C
@@ -37,11 +37,11 @@ Giorgia;Lodi;;;;;C
 Hagar;Lowenthal;;;;;C
 Igor;Stefelin;;;;;C
 Ine;De Visser;;;;;C
-Jakub;Klímek;;;;;E
+Jakub;Klímek;;;;;C
 Jan;Hjelmager ;;;;;C
 Jean;Delahousse;;;;;C
 Jim;Yang;;;;;C
-Jitse;De Cock;PwC EU Services;;;;E
+Jitse;De Cock;PwC EU Services;;;;C
 Joeri;van der Velde;;;;;C
 Jordi;Escriu ;;;;;C
 Kees;Trautwein;;;;;C
@@ -62,8 +62,8 @@ Miguel;Alvarez;;;;;C
 Nataliia;Kovalchuk;;;;;C
 Niels;Hoffmann;;;;;C
 Oystein;Asnes;;;;;C
-Pavlina;Fragkou;OP;;;;E
-Pavlina;Fragkou;OP;;;;O
+Pavlina;Fragkou;OP;;;;C
+Pavlina;Fragkou;OP;;;;C
 Peter;Burian;;;;;C
 Peter;Lubrich;;;;;C
 Petros;Likidis;;;;;C
