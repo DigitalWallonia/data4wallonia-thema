@@ -1,0 +1,284 @@
+@prefix dcat:      <http://www.w3.org/ns/dcat#> .
+@prefix dct:       <http://purl.org/dc/terms/> .
+@prefix foaf:      <http://xmlns.com/foaf/0.1/> .
+@prefix owl:       <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:       <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:      <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:        <http://www.w3.org/ns/shacl#> .
+@prefix xsd:       <http://www.w3.org/2001/XMLSchema#> .
+@prefix dcatapwal: <https://digitalwallonia.github.io/DCAT-AP-WAL/shacl/> .
+
+# =============================================================================
+# DCAT-AP-WAL 3.0.1 - Walloon extension shapes
+#
+# Use together with the DCAT-AP 3.0.1 base shapes. They add rules on top of the
+# base shapes and do not replace them.
+#
+#   Part A - Publisher identification (http(s) URI + BCE/KBO enterprise number)
+#   Part B - Multilingual rules (FR mandatory, DE/NL/EN allowed)
+#
+# Severity
+#   sh:Violation : the record does not conform to DCAT-AP-WAL
+#   sh:Warning   : recommended practice; the record still conforms
+# =============================================================================
+
+<https://digitalwallonia.github.io/DCAT-AP-WAL/shacl/extension>
+    a owl:Ontology ;
+    dct:title "DCAT-AP-WAL extension shapes"@en , "Formes d'extension DCAT-AP-WAL"@fr ;
+    dct:description "Walloon-specific SHACL constraints on top of DCAT-AP 3.0.1: publisher identification and multilingual rules."@en ,
+                    "Contraintes SHACL spécifiques à la Wallonie, en complément de DCAT-AP 3.0.1 : identification des éditeurs et règles multilingues."@fr ;
+    owl:versionInfo "3.0.1" ;
+    sh:declare [
+        sh:prefix "xsd" ;
+        sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ;
+    ] .
+
+
+# =============================================================================
+# PART A - PUBLISHER IDENTIFICATION
+#
+# The publisher URI and the enterprise number are kept separate:
+#   - The publisher must be an http(s) URI that the publisher or the region
+#     keeps stable. The shapes don't impose a resolver.
+#   - The Agent carries its BCE/KBO enterprise number in dct:identifier as
+#     10 digits without dots or spaces, for example "0316381138".
+#   - Exception: publishers from the EU Corporate Bodies authority table
+#     (http://publications.europa.eu/resource/authority/corporate-body/...)
+#     are already identified and don't need an enterprise number.
+#
+# When Wallonia adopts its own URI base for organisations, tighten A2 by
+# adding that base to the regex.
+# =============================================================================
+
+# A1 - The publisher must be an IRI, not a blank node or a literal (Violation).
+dcatapwal:PublisherIsIriShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:Catalog , dcat:Dataset , dcat:DatasetSeries , dcat:DataService ;
+    sh:property [
+        sh:path dct:publisher ;
+        sh:nodeKind sh:IRI ;
+        sh:severity sh:Violation ;
+        sh:name "publisher"@en , "éditeur"@fr ;
+        sh:message "The publisher must be identified by an IRI (persistent URI), not a blank node or a literal."@en ,
+                   "L'éditeur doit être identifié par une IRI (URI pérenne), et non par un nœud anonyme ou un littéral."@fr ;
+    ] .
+
+# A2 - The publisher IRI must be an http(s) URI (Violation).
+dcatapwal:PublisherHttpUriShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:Catalog , dcat:Dataset , dcat:DatasetSeries , dcat:DataService ;
+    sh:property [
+        sh:path dct:publisher ;
+        sh:pattern "^https?://[^\\s]+$" ;
+        sh:severity sh:Violation ;
+        sh:name "publisher"@en , "éditeur"@fr ;
+        sh:message "The publisher URI must be an http(s) URI."@en ,
+                   "L'URI de l'éditeur doit être une URI http(s)."@fr ;
+    ] .
+
+# A3 - Every publisher must have exactly one well-formed enterprise number,
+#      unless it comes from the EU Corporate Bodies table (Violation).
+dcatapwal:PublisherEnterpriseNumberShape
+    a sh:NodeShape ;
+    sh:targetObjectsOf dct:publisher ;
+    sh:or (
+        [ sh:pattern "^http://publications\\.europa\\.eu/resource/authority/corporate-body/" ]
+        [
+            sh:path dct:identifier ;
+            sh:qualifiedValueShape [
+                sh:datatype xsd:string ;
+                sh:pattern "^[01][0-9]{9}$" ;
+            ] ;
+            sh:qualifiedMinCount 1 ;
+            sh:qualifiedMaxCount 1 ;
+        ]
+    ) ;
+    sh:severity sh:Violation ;
+    sh:message "The publisher must have exactly one BCE/KBO enterprise number in dct:identifier (10 digits, no dots, for example \"0316381138\"), unless it is an EU Corporate Bodies URI."@en ,
+               "L'éditeur doit avoir exactement un numéro d'entreprise BCE/KBO dans dct:identifier (10 chiffres, sans points, par exemple « 0316381138 »), sauf s'il s'agit d'une URI du référentiel européen Corporate Bodies."@fr .
+
+# A4 - The enterprise number must have a valid modulo 97 check digit
+#      (Violation). Rule: the last 2 digits = 97 - (first 8 digits mod 97).
+#      SPARQL 1.1 has no MOD operator, so the remainder is computed as
+#      n - 97 * FLOOR(n / 97).
+dcatapwal:PublisherEnterpriseNumberChecksumShape
+    a sh:NodeShape ;
+    sh:targetObjectsOf dct:publisher ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:severity sh:Violation ;
+        sh:message "The enterprise number {?value} has an invalid check digit (modulo 97)."@en ,
+                   "Le numéro d'entreprise {?value} a un chiffre de contrôle invalide (modulo 97)."@fr ;
+        sh:prefixes <https://digitalwallonia.github.io/DCAT-AP-WAL/shacl/extension> ;
+        sh:select """
+            SELECT $this (<http://purl.org/dc/terms/identifier> AS ?path) ?value
+            WHERE {
+                $this <http://purl.org/dc/terms/identifier> ?value .
+                FILTER(isLiteral(?value) && REGEX(STR(?value), "^[01][0-9]{9}$"))
+                BIND(xsd:integer(SUBSTR(STR(?value), 1, 8)) AS ?base)
+                BIND(xsd:integer(SUBSTR(STR(?value), 9, 2)) AS ?check)
+                BIND(?base - 97 * FLOOR(?base / 97) AS ?remainder)
+                FILTER(?check != 97 - ?remainder)
+            }
+        """ ;
+    ] .
+
+# A5 - The publisher must be described as a foaf:Agent with a name
+#      (Violation). The enterprise number is checked on the Agent
+#      description, so that description must be present in the record.
+dcatapwal:PublisherDescribedShape
+    a sh:NodeShape ;
+    sh:targetObjectsOf dct:publisher ;
+    sh:or (
+        [ sh:pattern "^http://publications\\.europa\\.eu/resource/authority/corporate-body/" ]
+        [
+            sh:class foaf:Agent ;
+            sh:property [ sh:path foaf:name ; sh:minCount 1 ] ;
+        ]
+    ) ;
+    sh:severity sh:Violation ;
+    sh:message "The publisher must be described in the record as a foaf:Agent with a name (foaf:name)."@en ,
+               "L'éditeur doit être décrit dans la notice en tant que foaf:Agent avec un nom (foaf:name)."@fr .
+
+
+# =============================================================================
+# PART B - MULTILINGUAL RULES
+#
+#   B1 - Text values must carry a language tag (rdf:langString).
+#   B2 - At most one value per language (sh:uniqueLang).
+#   B3 - A French value is mandatory for titles, descriptions and agent names.
+#   B4 - Languages other than fr, de, nl and en trigger a warning.
+#        Language ranges also match regional subtags, so "fr" matches "fr-BE".
+#   B5 - At least one French keyword is recommended.
+# =============================================================================
+
+# ---- Reusable property shapes ------------------------------------------------
+
+dcatapwal:TitleMultilingual
+    a sh:PropertyShape ;
+    sh:path dct:title ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:severity sh:Violation ;
+    sh:name "title"@en , "titre"@fr ;
+    sh:message "The title must be language-tagged, with at most one value per language."@en ,
+               "Le titre doit porter une étiquette de langue, avec au plus une valeur par langue."@fr .
+
+dcatapwal:TitleFrench
+    a sh:PropertyShape ;
+    sh:path dct:title ;
+    sh:qualifiedValueShape [ sh:languageIn ( "fr" ) ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A French title (@fr) is mandatory."@en ,
+               "Un titre en français (@fr) est obligatoire."@fr .
+
+dcatapwal:TitleAllowedLanguages
+    a sh:PropertyShape ;
+    sh:path dct:title ;
+    sh:languageIn ( "fr" "de" "nl" "en" ) ;
+    sh:severity sh:Warning ;
+    sh:message "Title languages should be French, German, Dutch or English."@en ,
+               "Les langues du titre devraient être le français, l'allemand, le néerlandais ou l'anglais."@fr .
+
+dcatapwal:DescriptionMultilingual
+    a sh:PropertyShape ;
+    sh:path dct:description ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:severity sh:Violation ;
+    sh:name "description"@en , "description"@fr ;
+    sh:message "The description must be language-tagged, with at most one value per language."@en ,
+               "La description doit porter une étiquette de langue, avec au plus une valeur par langue."@fr .
+
+dcatapwal:DescriptionFrench
+    a sh:PropertyShape ;
+    sh:path dct:description ;
+    sh:qualifiedValueShape [ sh:languageIn ( "fr" ) ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:severity sh:Violation ;
+    sh:message "A French description (@fr) is mandatory."@en ,
+               "Une description en français (@fr) est obligatoire."@fr .
+
+dcatapwal:DescriptionAllowedLanguages
+    a sh:PropertyShape ;
+    sh:path dct:description ;
+    sh:languageIn ( "fr" "de" "nl" "en" ) ;
+    sh:severity sh:Warning ;
+    sh:message "Description languages should be French, German, Dutch or English."@en ,
+               "Les langues de la description devraient être le français, l'allemand, le néerlandais ou l'anglais."@fr .
+
+dcatapwal:KeywordLanguageTagged
+    a sh:PropertyShape ;
+    sh:path dcat:keyword ;
+    sh:datatype rdf:langString ;
+    sh:severity sh:Violation ;
+    sh:message "Keywords must be language-tagged."@en ,
+               "Les mots-clés doivent porter une étiquette de langue."@fr .
+
+dcatapwal:KeywordFrench
+    a sh:PropertyShape ;
+    sh:path dcat:keyword ;
+    sh:qualifiedValueShape [ sh:languageIn ( "fr" ) ] ;
+    sh:qualifiedMinCount 1 ;
+    sh:severity sh:Warning ;
+    sh:message "At least one French keyword (@fr) is recommended."@en ,
+               "Au moins un mot-clé en français (@fr) est recommandé."@fr .
+
+# ---- Main resources: title and description in French are mandatory ---------
+
+dcatapwal:CatalogMultilingualShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:Catalog ;
+    sh:property dcatapwal:TitleMultilingual , dcatapwal:TitleFrench , dcatapwal:TitleAllowedLanguages ,
+                dcatapwal:DescriptionMultilingual , dcatapwal:DescriptionFrench , dcatapwal:DescriptionAllowedLanguages .
+
+dcatapwal:DatasetMultilingualShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:Dataset ;
+    sh:property dcatapwal:TitleMultilingual , dcatapwal:TitleFrench , dcatapwal:TitleAllowedLanguages ,
+                dcatapwal:DescriptionMultilingual , dcatapwal:DescriptionFrench , dcatapwal:DescriptionAllowedLanguages ,
+                dcatapwal:KeywordLanguageTagged , dcatapwal:KeywordFrench .
+
+dcatapwal:DatasetSeriesMultilingualShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:DatasetSeries ;
+    sh:property dcatapwal:TitleMultilingual , dcatapwal:TitleFrench , dcatapwal:TitleAllowedLanguages ,
+                dcatapwal:DescriptionMultilingual , dcatapwal:DescriptionFrench , dcatapwal:DescriptionAllowedLanguages .
+
+dcatapwal:DataServiceMultilingualShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:DataService ;
+    sh:property dcatapwal:TitleMultilingual , dcatapwal:TitleFrench , dcatapwal:TitleAllowedLanguages ,
+                dcatapwal:DescriptionMultilingual , dcatapwal:DescriptionFrench , dcatapwal:DescriptionAllowedLanguages ,
+                dcatapwal:KeywordLanguageTagged , dcatapwal:KeywordFrench .
+
+# ---- Distribution: title and description are optional, but if present they
+#      must be language-tagged and have one value per language ----------------
+
+dcatapwal:DistributionMultilingualShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:Distribution ;
+    sh:property dcatapwal:TitleMultilingual , dcatapwal:TitleAllowedLanguages ,
+                dcatapwal:DescriptionMultilingual , dcatapwal:DescriptionAllowedLanguages .
+
+# ---- Agent: a French name is mandatory --------------------------------------
+
+dcatapwal:AgentMultilingualShape
+    a sh:NodeShape ;
+    sh:targetClass foaf:Agent ;
+    sh:property [
+        sh:path foaf:name ;
+        sh:datatype rdf:langString ;
+        sh:uniqueLang true ;
+        sh:severity sh:Violation ;
+        sh:message "The agent name must be language-tagged, with at most one value per language."@en ,
+                   "Le nom de l'agent doit porter une étiquette de langue, avec au plus une valeur par langue."@fr ;
+    ] , [
+        sh:path foaf:name ;
+        sh:qualifiedValueShape [ sh:languageIn ( "fr" ) ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:severity sh:Violation ;
+        sh:message "A French agent name (@fr) is mandatory."@en ,
+                   "Un nom d'agent en français (@fr) est obligatoire."@fr ;
+    ] .
